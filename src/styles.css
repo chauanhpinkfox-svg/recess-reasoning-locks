@@ -79,6 +79,10 @@
   --color-mint-foreground: var(--mint-foreground);
   --color-coral: var(--coral);
   --color-coral-foreground: var(--coral-foreground);
+  --color-sky: var(--sky);
+  --color-sky-foreground: var(--sky-foreground);
+  --color-pink: var(--pink);
+  --color-pink-foreground: var(--pink-foreground);
   --font-display: "Baloo 2", "Be Vietnam Pro", system-ui, sans-serif;
   --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
 }
@@ -111,11 +115,23 @@
   --mint-foreground: oklch(0.3 0.08 170);
   --coral: oklch(0.73 0.17 28);
   --coral-foreground: oklch(0.3 0.1 25);
+  --sky: oklch(0.8 0.12 232);
+  --sky-foreground: oklch(0.3 0.09 245);
+  --pink: oklch(0.78 0.15 350);
+  --pink-foreground: oklch(0.32 0.12 350);
+  --mascot-body: oklch(0.6 0.19 288);
+  --mascot-body-dark: oklch(0.47 0.2 286);
+  --mascot-belly: oklch(0.96 0.04 90);
+  --mascot-ink: oklch(0.24 0.07 285);
   --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
+  --gradient-sunset: linear-gradient(135deg, var(--sun), var(--coral));
+  --gradient-ocean: linear-gradient(135deg, var(--mint), var(--sky));
+  --gradient-candy: linear-gradient(135deg, var(--pink), var(--primary));
   --gradient-page:
-    radial-gradient(60rem 30rem at 0% 0%, color-mix(in oklab, var(--sun) 35%, transparent), transparent 60%),
-    radial-gradient(50rem 30rem at 100% 10%, color-mix(in oklab, var(--primary-glow) 22%, transparent), transparent 60%),
-    radial-gradient(50rem 30rem at 50% 100%, color-mix(in oklab, var(--mint) 30%, transparent), transparent 60%);
+    radial-gradient(55rem 30rem at 0% 0%, color-mix(in oklab, var(--sun) 45%, transparent), transparent 60%),
+    radial-gradient(50rem 30rem at 100% 0%, color-mix(in oklab, var(--pink) 38%, transparent), transparent 60%),
+    radial-gradient(45rem 30rem at 100% 100%, color-mix(in oklab, var(--sky) 42%, transparent), transparent 60%),
+    radial-gradient(50rem 30rem at 0% 100%, color-mix(in oklab, var(--mint) 38%, transparent), transparent 60%);
   --shadow-pop: 0 4px 0 0 color-mix(in oklab, var(--primary) 35%, transparent);
   --shadow-soft: 0 12px 32px -14px color-mix(in oklab, var(--primary) 40%, transparent);
   --chart-1: oklch(0.646 0.222 41.116);
@@ -189,6 +205,47 @@
 @utility shadow-pop {
   box-shadow: var(--shadow-pop);
 }
+@utility bg-gradient-sunset {
+  background-image: var(--gradient-sunset);
+}
+@utility bg-gradient-ocean {
+  background-image: var(--gradient-ocean);
+}
+@utility bg-gradient-candy {
+  background-image: var(--gradient-candy);
+}
+
+/* Nút và thẻ 3D kiểu game mobile: có "cạnh" phía dưới, lún xuống khi bấm. */
+@utility btn-3d {
+  box-shadow: 0 5px 0 0 var(--btn-edge, color-mix(in oklab, var(--primary) 65%, black));
+  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out, filter 0.15s;
+  &:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  &:active:not(:disabled) {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 0 var(--btn-edge, color-mix(in oklab, var(--primary) 65%, black));
+  }
+}
+@utility edge-primary {
+  --btn-edge: color-mix(in oklab, var(--primary) 65%, black);
+}
+@utility edge-sun {
+  --btn-edge: color-mix(in oklab, var(--sun) 70%, var(--sun-foreground));
+}
+@utility edge-coral {
+  --btn-edge: color-mix(in oklab, var(--coral) 70%, var(--coral-foreground));
+}
+@utility edge-sky {
+  --btn-edge: color-mix(in oklab, var(--sky) 65%, var(--sky-foreground));
+}
+@utility edge-mint {
+  --btn-edge: color-mix(in oklab, var(--mint) 65%, var(--mint-foreground));
+}
+@utility edge-plain {
+  --btn-edge: var(--border);
+}
+
 @utility shadow-soft {
   box-shadow: var(--shadow-soft);
 }
@@ -216,6 +273,48 @@
 @utility animate-dot {
   animation: dot-bounce 1s infinite ease-in-out;
 }
+@keyframes spark {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  10% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--dy) + 14px)) scale(0); opacity: 0; }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes jump {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-9px) rotate(-6deg); }
+  50% { transform: translateY(0) rotate(0); }
+  75% { transform: translateY(-6px) rotate(6deg); }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-3px) rotate(-3deg); }
+  40%, 80% { transform: translateX(3px) rotate(3deg); }
+}
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 45%, transparent); }
+  50% { box-shadow: 0 0 0 9px color-mix(in oklab, var(--primary) 0%, transparent); }
+}
+@utility animate-spark {
+  animation: spark 0.9s ease-out both;
+}
+@utility animate-bob {
+  animation: bob 2.6s ease-in-out infinite;
+}
+@utility animate-jump {
+  animation: jump 0.8s ease-in-out 2;
+}
+@utility animate-shake {
+  animation: shake 0.5s ease-in-out 1;
+}
+@utility animate-glow-pulse {
+  animation: glow-pulse 1.6s ease-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
+  .animate-spark { display: none; }
+  .animate-bob, .animate-jump, .animate-shake, .animate-glow-pulse { animation: none; }
   .animate-bubble-in, .animate-lock-pop, .animate-dot { animation: none; }
 }

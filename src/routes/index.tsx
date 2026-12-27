@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { SocraticGame } from "@/components/game/SocraticGame";
+import { Arena } from "@/components/game/Arena";
 
-const title = "Mê Cung Tư Duy — Phá Khóa Socratic";
+const title = "Đấu Trường Tư Duy — Chơi để nghĩ sâu";
 const description =
-  "Màn 1: Có nên cấm học sinh dùng điện thoại trong giờ ra chơi? Trả lời các câu hỏi vặn để mở 3 ổ khóa và giữ điểm Tự Chủ.";
+  "Chọn chế độ Phá Án Đời Thường hoặc Giải Mã Bài Học, tự nhập đề rồi vượt 3 level Khởi Động, Đảo Chiều, Trùm Cuối cùng chú cú Cú Soi.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -21,5 +21,5 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  return <SocraticGame />;
+  return <Arena />;
 }
