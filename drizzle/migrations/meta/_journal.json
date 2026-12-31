@@ -8,6 +8,13 @@
       "when": 1798372233283,
       "tag": "0000_create_class_rooms_and_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798713562225,
+      "tag": "0001_guest_game_progress_and_class_entries",
+      "breakpoints": true
     }
   ]
 }

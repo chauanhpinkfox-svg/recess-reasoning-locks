@@ -21,6 +21,7 @@ export type Database = {
           code: string
           created_at: string
           name: string
+          owner_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -29,6 +30,7 @@ export type Database = {
           code: string
           created_at?: string
           name: string
+          owner_id?: string | null
         }
         Update: {
           challenge_mode?: string | null
@@ -36,6 +38,7 @@ export type Database = {
           code?: string
           created_at?: string
           name?: string
+          owner_id?: string | null
         }
         Relationships: []
       }
@@ -83,6 +86,80 @@ export type Database = {
             referencedColumns: ["code"]
           },
         ]
+      }
+      game_class_entries: {
+        Row: {
+          character: string
+          games: number
+          name: string
+          player_id: string
+          room_code: string
+          score_total: number
+          stars: number
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          character: string
+          games?: number
+          name: string
+          player_id: string
+          room_code: string
+          score_total?: number
+          stars?: number
+          title: string
+        }
+        Update: {
+          character?: string
+          games?: number
+          name?: string
+          player_id?: string
+          room_code?: string
+          score_total?: number
+          stars?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_class_entries_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "game_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_class_entries_room_code_fkey"
+            columns: ["room_code"]
+            isOneToOne: false
+            referencedRelation: "class_rooms"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      game_players: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          id: string
+          token_hash: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          id?: string
+          token_hash: string
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          id?: string
+          token_hash?: string
+          version?: number
+        }
+        Relationships: []
       }
     }
     Views: {

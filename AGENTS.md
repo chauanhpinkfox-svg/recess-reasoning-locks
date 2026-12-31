@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Game modules
+- Keep game rules and shared DTOs in src/lib; the existing Arena orchestrates game screens so both modes retain one play flow.
+- Guest progress uses a private Cloud row authorized by a hashed, HttpOnly partitioned cookie capability; never accept client scores or balances.
+- Run all tutor calls in server-only helpers using the Gateway SDK; validate structured output and label fallback results explicitly.
