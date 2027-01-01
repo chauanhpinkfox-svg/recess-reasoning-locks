@@ -9,7 +9,7 @@ import { tutor, reviewRun } from "./tutor.server";
 import type { PlayerData, Run, Snapshot, ParsedAction, ChatMessage } from "./game-session";
 import type { Json } from "@/integrations/supabase/types";
 const COOKIE = "thinking-player-v2";
-const encode = (data: PlayerData): Json => JSON.parse(JSON.stringify(data));
+const encode = (data: PlayerData): NonNullable<Json> => JSON.parse(JSON.stringify(data));
 const decode = (raw: Json): PlayerData => {
   const data = JSON.parse(JSON.stringify(raw)) as Partial<PlayerData>;
   return { profile: parseProfile(JSON.stringify(data.profile)), run: data.run ?? null, earned: data.earned ?? 0, games: data.games ?? 0, scoreTotal: data.scoreTotal ?? 0, title: data.title ?? "Tập Sự Đấu Trường" };
