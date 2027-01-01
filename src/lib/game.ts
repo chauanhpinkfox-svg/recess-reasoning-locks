@@ -1,4 +1,5 @@
 // Luật chơi và phản hồi giả lập của "Đấu Trường Tư Duy".
+import { topicHint, topicQuestion } from "./topic-guidance";
 
 export const GAME_TITLE = "Đấu Trường Tư Duy";
 export const GAME_TAGLINE = "Chơi để nghĩ sâu";
@@ -193,7 +194,7 @@ export const LEVELS: readonly Level[] = [
 export const FINAL_LINE = "Cả 3 level đã bị bạn chinh phục. Lên bục nhận huy hiệu thôi!";
 
 export const levelQuestion = (level: Level, mode: ModeId, topic: string) =>
-  level.questions[mode].replace("{topic}", topic);
+  topic ? topicQuestion(topic, Math.max(0, LEVELS.indexOf(level))) : level.questions[mode];
 
 export function openingLines(mode: ModeId, topic: string): string[] {
   const first = LEVELS[0];
@@ -254,7 +255,7 @@ export function isAnswerStrong(answer: string, level: Level, tries: number): boo
 
 export type Turn = { state: GameState; replies: string[]; unlockedNow: boolean; mood: Mood };
 
-export function submitAnswer(state: GameState, answer: string, mode: ModeId): Turn {
+export function submitAnswer(state: GameState, answer: string, mode: ModeId, topic = ""): Turn {
   const level = LEVELS[state.unlocked];
   if (!level) return { state, replies: [], unlockedNow: false, mood: "happy" };
 
@@ -263,7 +264,7 @@ export function submitAnswer(state: GameState, answer: string, mode: ModeId): Tu
       level.pushbacks[state.tries % level.pushbacks.length] ?? level.questions[mode];
     return {
       state: { ...state, tries: state.tries + 1 },
-      replies: [pushback],
+      replies: [topic ? `Bạn vừa nêu: “${answer.slice(0, 220)}”. ${topicQuestion(topic, state.unlocked)}` : pushback],
       unlockedNow: false,
       mood: "surprised",
     };
@@ -271,11 +272,11 @@ export function submitAnswer(state: GameState, answer: string, mode: ModeId): Tu
 
   const next: GameState = { ...state, unlocked: state.unlocked + 1, tries: 0, hintsUsedOnLevel: 0 };
   const nextLevel = LEVELS[next.unlocked];
-  const replies = nextLevel ? [level.praise, nextLevel.questions[mode]] : [level.praise, FINAL_LINE];
+  const replies = nextLevel ? [level.praise, levelQuestion(nextLevel, mode, topic)] : [level.praise, FINAL_LINE];
   return { state: next, replies, unlockedNow: true, mood: "cheer" };
 }
 
-export function requestHint(state: GameState, mode: ModeId): Turn {
+export function requestHint(state: GameState, mode: ModeId, topic = "", answer = ""): Turn {
   const level = LEVELS[state.unlocked];
   if (!level || !canAffordHint(state))
     return { state, replies: [], unlockedNow: false, mood: "happy" };
@@ -288,7 +289,7 @@ export function requestHint(state: GameState, mode: ModeId): Turn {
       hintsUsedOnLevel: state.hintsUsedOnLevel + 1,
       hintsUsedTotal: state.hintsUsedTotal + 1,
     },
-    replies: [hint],
+    replies: [topic ? topicHint(topic, state.unlocked, answer) : hint],
     unlockedNow: false,
     mood: "happy",
   };

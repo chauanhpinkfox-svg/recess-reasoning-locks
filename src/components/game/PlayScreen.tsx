@@ -1,5 +1,9 @@
 import { ArrowLeft, Lightbulb, RotateCcw, Send, Sparkles, Trophy } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getTopicGuidance } from "@/lib/topic-guidance.functions";
+import { topicHint, topicQuestion, type GuidanceInput } from "@/lib/topic-guidance";
 
 import { Fireworks } from "@/components/game/Fireworks";
 import { GameButton } from "@/components/game/GameButton";
@@ -37,8 +41,6 @@ import { cn } from "@/lib/utils";
 
 type Message = { id: number; from: "bot" | "player" | "hint"; text: string };
 
-const REPLY_DELAY_MS = 900;
-
 const MOOD_STATUS: Record<Mood, string> = {
   happy: "Sẵn sàng soi lập luận của bạn!",
   thinking: "Hmm, để mình soi kỹ xem nào…",
@@ -63,11 +65,15 @@ export function PlayScreen({
   const [game, setGame] = useState<GameState>(initialState);
   const [messages, setMessages] = useState<Message[]>(opening);
   const [draft, setDraft] = useState("");
-  const [mood, setMood] = useState<Mood>("happy");
+  const [mood, setMood] = useState<Mood>("thinking");
+  const [aiStatus, setAiStatus] = useState("Cú Soi đang đọc đề của bạn…");
   const [burst, setBurst] = useState<{ level: number; id: number } | null>(null);
   const [resultOpen, setResultOpen] = useState(false);
   const nextId = useRef(100);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const answers = useRef<string[]>([]);
+  const callGuidance = useServerFn(getTopicGuidance);
+  const guidance = useMutation({ mutationFn: (data: GuidanceInput) => callGuidance({ data }), retry: false });
+  const openingRequest = useRef<Promise<{ replies: string[]; ai: boolean }> | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -81,28 +87,45 @@ export function PlayScreen({
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, thinking]);
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  useEffect(() => {
+    let active = true;
+    // Reuse the initial request if React remounts the effect; never duplicate inference.
+    openingRequest.current ??= guidance.mutateAsync({ topic, mode: modeId, level: 0, kind: "opening", answers: [] });
+    openingRequest.current.then(response => {
+      if (!active) return;
+      setMessages([{ id: 1, from: "bot", text: openingLines(modeId, topic)[0] ?? "Hú hú!" }, ...response.replies.map(text => ({ id: nextId.current++, from: "bot" as const, text }))]);
+      setAiStatus(response.ai ? "AI · Câu hỏi riêng theo đề của bạn" : "AI chưa khả dụng · Đang dùng câu hỏi dự phòng theo đề");
+      setMood("happy");
+    }).catch(() => {
+      if (!active) return;
+      setAiStatus("AI chưa khả dụng · Đang dùng câu hỏi dự phòng theo đề");
+      setMood("happy");
+    });
+    return () => { active = false; };
+  }, [topic, modeId]);
 
   const push = (from: Message["from"], texts: string[]) =>
     setMessages((prev) => [...prev, ...texts.map((text) => ({ id: nextId.current++, from, text }))]);
 
-  const playTurn = (turn: Turn, from: "bot" | "hint") => {
+  const playTurn = async (turn: Turn, from: "bot" | "hint") => {
     setMood("thinking");
-    timer.current = setTimeout(() => {
-      setGame(turn.state);
-      push(from, turn.replies);
-      setMood(turn.mood);
-      if (turn.unlockedNow) {
-        setBurst((prev) => ({ level: turn.state.unlocked - 1, id: (prev?.id ?? 0) + 1 }));
+    let replies = turn.replies;
+    if (!isFinished(turn.state)) {
+      try {
+        const response = await guidance.mutateAsync({ topic, mode: modeId, level: turn.state.unlocked, kind: from === "hint" ? "hint" : "followup", answers: answers.current.slice(-30), recentQuestions: messages.filter(message => message.from !== "player").slice(-6).map(message => message.text.slice(0, 1000)) });
+        replies = [...(turn.unlockedNow ? [turn.replies[0] ?? "Qua level!"] : []), ...response.replies];
+        setAiStatus(response.ai ? "AI · Câu hỏi riêng theo đề và ý của bạn" : "AI chưa khả dụng · Đang dùng câu hỏi dự phòng theo đề");
+      } catch {
+        setAiStatus("AI chưa khả dụng · Đang dùng câu hỏi dự phòng theo đề");
+        replies = [...(turn.unlockedNow ? [turn.replies[0] ?? "Qua level!"] : []), from === "hint" ? topicHint(topic, turn.state.unlocked, answers.current.at(-1)) : `${answers.current.at(-1) ? `Bạn vừa nêu: “${answers.current.at(-1)?.slice(0, 220)}”. ` : ""}${topicQuestion(topic, turn.state.unlocked)}`];
       }
-      if (isFinished(turn.state)) setResultOpen(true);
-      else inputRef.current?.focus();
-    }, REPLY_DELAY_MS);
+    }
+    setGame(turn.state);
+    push(from, replies);
+    setMood(turn.mood);
+    if (turn.unlockedNow) setBurst((prev) => ({ level: turn.state.unlocked - 1, id: (prev?.id ?? 0) + 1 }));
+    if (isFinished(turn.state)) setResultOpen(true);
+    else inputRef.current?.focus();
   };
 
   const handleSend = (event?: FormEvent) => {
@@ -110,32 +133,41 @@ export function PlayScreen({
     const answer = draft.trim();
     if (!answer || thinking || finished) return;
     push("player", [answer]);
+    answers.current.push(answer);
     setDraft("");
-    playTurn(submitAnswer(game, answer, modeId), "bot");
+    void playTurn(submitAnswer(game, answer, modeId, topic), "bot");
   };
 
   const handleHint = () => {
     if (thinking || !canAffordHint(game)) return;
     push("player", ["Cho mình xin một gợi ý với!"]);
-    playTurn(requestHint(game, modeId), "hint");
+    void playTurn(requestHint(game, modeId, topic, answers.current.at(-1)), "hint");
   };
 
-  const handleRestart = () => {
-    if (timer.current) clearTimeout(timer.current);
+  const handleRestart = async () => {
+    answers.current = [];
     nextId.current = 100;
     setGame(initialState());
     setMessages(opening());
     setDraft("");
-    setMood("happy");
+    setMood("thinking");
     setBurst(null);
     setResultOpen(false);
+    try {
+      const response = await guidance.mutateAsync({ topic, mode: modeId, level: 0, kind: "opening", answers: [] });
+      setMessages([{ id: 1, from: "bot", text: openingLines(modeId, topic)[0] ?? "Hú hú!" }, ...response.replies.map(text => ({ id: nextId.current++, from: "bot" as const, text }))]);
+      setAiStatus(response.ai ? "AI · Câu hỏi riêng theo đề của bạn" : "AI chưa khả dụng · Đang dùng câu hỏi dự phòng theo đề");
+    } catch {
+      setAiStatus("AI chưa khả dụng · Đang dùng câu hỏi dự phòng theo đề");
+    }
+    setMood("happy");
   };
 
   return (
     <main className="mx-auto flex h-dvh w-full max-w-5xl flex-col gap-3 p-3 md:grid md:grid-cols-[19rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:gap-4 md:p-4">
       <aside className="flex shrink-0 flex-col gap-2.5 md:gap-4 md:overflow-y-auto md:pr-1 md:pb-2">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-          <GameButton tone="plain" onClick={onExit} aria-label="Chọn đề khác" className="size-11 px-0">
+          <GameButton tone="plain" onClick={onExit} disabled={thinking} aria-label="Chọn đề khác" className="size-11 px-0">
             <ArrowLeft aria-hidden />
           </GameButton>
           <div className="min-w-0 leading-tight">
@@ -221,6 +253,8 @@ export function PlayScreen({
             </span>
           )}
         </div>
+
+        <p className="shrink-0 px-3 py-1 text-xs text-muted-foreground" role="status" data-testid="ai-status">{aiStatus}</p>
 
         <div
           className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4"

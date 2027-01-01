@@ -2,10 +2,10 @@ import { getCookie, setCookie, setResponseHeader } from "@tanstack/react-start/s
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
 import { defaultProfile, parseProfile, buyItem, toggleEquip, addStars, STARS_PER_LEVEL, starsForWin } from "./profile";
 import { CHARACTER_IDS } from "./characters";
-import { initialState, openingLines, normalizeTopic, isFinished, submitAnswer, requestHint, canAffordHint, LEVELS, FINAL_LINE } from "./game";
+import { initialState, openingLines, normalizeTopic, isFinished, submitAnswer, requestHint, canAffordHint, LEVELS } from "./game";
 import { normalizeCode, ROOM_CODE_PATTERN, sampleRoom, sortRows, type RoomView } from "./classroom";
 import { mockReview, titleFor } from "./review";
-import { tutor, reviewRun } from "./tutor.server";
+import { tutor, reviewRun, topicGuidance } from "./tutor.server";
 import type { PlayerData, Run, Snapshot, ParsedAction, ChatMessage } from "./game-session";
 import type { Json } from "@/integrations/supabase/types";
 const COOKIE = "thinking-player-v2";
@@ -51,7 +51,6 @@ async function snapshot(state: PlayerData, id: string, notice = ""): Promise<Sna
 }
 export async function loadSnapshot() { const player = await identity(true); return snapshot(player.state, player.id); }
 const append = (run: Run, from: ChatMessage["from"], texts: string[]) => { for (const text of texts) run.messages.push({ id: run.messages.length + 1, from, text }); run.messages = run.messages.slice(-70); };
-const context = (run: Run) => run.game.unlocked > 0 ? ["Góc đối lập: một người khác có thể ưu tiên quyền lợi của nhóm chịu ảnh hưởng thay vì lựa chọn của bạn.", "Tình huống giả định: trong một lớp 30 bạn, hai nhóm có nhu cầu trái ngược. Quyết định của bạn giúp nhóm này nhưng có thể khiến nhóm kia mất cơ hội. Bạn cân nhắc thế nào?"] : [];
 async function classEntry(state: PlayerData, id: string) {
   const room = state.profile.room;
   if (!room || room.demo) return;
@@ -79,12 +78,19 @@ export async function act(input: ParsedAction) {
     case "start": {
       const topic = normalizeTopic(input.value);
       if (!topic || !state.profile.character) throw new Error("Chọn nhân vật và nhập đề ít nhất 5 ký tự.");
-      state.run = { id: crypto.randomUUID(), mode: input.mode, topic, game: initialState(), messages: openingLines(input.mode, topic).map((text, i) => ({ id: i+1, from: "bot", text })), answers: [], review: null, ai: true, awarded: 0 }; break;
+      const response = await topicGuidance({ topic, mode: input.mode, level: 0, kind: "opening", answers: [], recentQuestions: [] });
+      state.run = { id: crypto.randomUUID(), mode: input.mode, topic, game: initialState(), messages: [openingLines(input.mode, topic)[0] ?? "Hú hú!", ...response.replies].map((text, i) => ({ id: i+1, from: "bot", text })), answers: [], review: null, ai: response.ai, awarded: 0 };
+      if (!response.ai) notice = "AI hiện chưa khả dụng. Câu hỏi này là bản dự phòng theo đề.";
+      break;
     }
     case "hint": {
       const run = state.run;
       if (!run || !canAffordHint(run.game)) throw new Error("Không thể xin thêm gợi ý.");
-      const turn = requestHint(run.game, run.mode); run.game = turn.state; append(run,"hint",turn.replies); break;
+      const turn = requestHint(run.game, run.mode, run.topic, run.answers.at(-1));
+      const response = await topicGuidance({ topic: run.topic, mode: run.mode, level: run.game.unlocked, kind: "hint", answers: run.answers.slice(-30), recentQuestions: run.messages.filter(message => message.from !== "player").slice(-6).map(message => message.text.slice(0, 1000)) });
+      run.game = turn.state; run.ai = response.ai; append(run,"hint",response.replies);
+      if (!response.ai) notice = "AI hiện chưa khả dụng. Gợi ý này là bản dự phòng theo đề.";
+      break;
     }
     case "answer": case "chip": {
       const run = state.run;
@@ -99,16 +105,16 @@ export async function act(input: ParsedAction) {
         passed = input.action === "answer" && response.result.passed;
         append(run,"bot",[response.result.opposite,response.result.situation,response.result.question].filter(Boolean));
       } else {
-        const turn = submitAnswer(run.game, answer, run.mode);
+        const turn = submitAnswer(run.game, answer, run.mode, run.topic);
         passed = input.action === "answer" && turn.unlockedNow;
-        append(run,"bot",[...context(run), ...turn.replies]);
+        append(run,"bot",turn.replies);
         notice = "AI hiện chưa khả dụng. Lượt này dùng phản hồi giả lập; chấm theo dấu hiệu lập luận, không kiểm chứng nội dung.";
       }
       if (input.action === "answer") run.answers.push(answer);
       if (passed) {
         run.game = { ...run.game, unlocked: run.game.unlocked + 1, tries: 0, hintsUsedOnLevel: 0 };
         state.profile = addStars(state.profile, STARS_PER_LEVEL); state.earned += STARS_PER_LEVEL; run.awarded += STARS_PER_LEVEL;
-        if (response.result) append(run,"bot",[LEVELS[run.game.unlocked - 1]?.praise ?? "Qua level!", LEVELS[run.game.unlocked]?.questions[run.mode] ?? FINAL_LINE]);
+        if (response.result) append(run,"bot",[LEVELS[run.game.unlocked - 1]?.praise ?? "Qua level!"]);
         if (isFinished(run.game)) {
           const bonus = starsForWin(run.game.score); state.profile = addStars(state.profile, bonus); state.earned += bonus; run.awarded += bonus;
           const review = await reviewRun(run); run.review = review ?? mockReview(run.answers,run.game.score);
