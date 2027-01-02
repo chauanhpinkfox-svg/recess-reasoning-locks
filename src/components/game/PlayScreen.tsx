@@ -9,6 +9,7 @@ import { Fireworks } from "@/components/game/Fireworks";
 import { GameButton } from "@/components/game/GameButton";
 import { JourneyMap } from "@/components/game/JourneyMap";
 import { Mascot } from "@/components/game/Mascot";
+import { ReferencePanel } from "@/components/game/ReferencePanel";
 import { MODE_LOOK } from "@/components/game/StartScreen";
 import {
   Dialog,
@@ -233,6 +234,7 @@ export function PlayScreen({
             </div>
           </div>
         </section>
+        <ReferencePanel topic={topic} level={game.unlocked} />
       </aside>
 
       <section
