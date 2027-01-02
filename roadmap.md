@@ -6,5 +6,5 @@
 - [ ] Kiểm tra luật, chạy thử hai chế độ trên máy tính/điện thoại và lưu phiên bản
 
 ## Yêu cầu hiện tại: câu hỏi sát đề
-- [ ] Câu hỏi và gợi ý riêng theo đề, nối AI vào khung chơi hiện tại; giữ luật điểm.
-- [ ] Kiểm tra hai chế độ, đề tự nhập, chuyển level và AI lỗi; lưu phiên bản.
+- [x] Câu hỏi và gợi ý riêng theo đề, nối AI vào khung chơi hiện tại; giữ luật điểm.
+- [x] Kiểm tra hai chế độ, đề tự nhập, chuyển level và AI lỗi; lưu phiên bản.
